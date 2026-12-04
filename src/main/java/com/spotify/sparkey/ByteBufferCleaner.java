@@ -15,7 +15,7 @@ class ByteBufferCleaner {
   private static final Cleaner CLEANER = findCleaner();
 
   private static Cleaner findCleaner() {
-    // JavaSpecVer: 1.6, 1.7, 1.8, 9-18, 19+
+    // JavaSpecVer: 1.6, 1.7, 1.8, 9-21, 22+
     try {
       String javaVersion = System.getProperty("java.specification.version", "99");
       if (javaVersion.startsWith("1.")) {
@@ -23,12 +23,14 @@ class ByteBufferCleaner {
         return new ByteBufferCleaner.OldCleaner();
       } else {
         int version = Integer.parseInt(javaVersion);
-        if (version >= 19) {
-          // Java 19+: sun.misc.Unsafe.invokeCleaner is deprecated
-          // Try jdk.internal.misc.Unsafe.invokeCleaner or fall back to no-op
-          return new Java19Cleaner();
+        if (version >= 22) {
+          // Java 22+: sun.misc.Unsafe.invokeCleaner warns on use from Java 24 and is
+          // going away. The MRJAR J22 classes map files through Arenas, which unmap
+          // on close, so readers and writers do not rely on this cleaner.
+          return new Java22Cleaner();
         } else {
-          // Java 9-18: Use sun.misc.Unsafe.invokeCleaner
+          // Java 9-21: Use sun.misc.Unsafe.invokeCleaner. Unmapping on close is
+          // required: Windows refuses to rename or delete a file while it is mapped.
           return new NewCleaner();
         }
       }
@@ -44,19 +46,19 @@ class ByteBufferCleaner {
   /**
    * Clean an array of ByteBuffers, with optional sleep for multi-threaded scenarios.
    * Only cleans MappedByteBuffer instances; heap-backed ByteBuffers are skipped.
-   * On Java 19+, this is a no-op (no sleep, no clean).
-   * On Java 8-18, sleeps if needed to allow other threads to see null assignments, then cleans.
+   * On Java 22+, this is a no-op (no sleep, no clean).
+   * On Java 8-21, sleeps if needed to allow other threads to see null assignments, then cleans.
    *
    * @param chunks the array of buffers to clean
    * @param otherRefsExist true if other threads might still hold references to the buffers
    */
   public static void cleanChunks(ByteBuffer[] chunks, boolean otherRefsExist) {
     if (!CLEANER.needsClean()) {
-      // Java 19+: No cleaning needed, so no sleep needed either
+      // Java 22+: No cleaning needed, so no sleep needed either
       return;
     }
 
-    // Java 8-18: Need to clean, so sleep first if other references exist
+    // Java 8-21: Need to clean, so sleep first if other references exist
     if (otherRefsExist) {
       try {
         // Wait for other threads to see that chunks are null before cleaning
@@ -143,29 +145,25 @@ class ByteBufferCleaner {
   }
 
   /**
-   * Java 19+ cleaner that avoids deprecated sun.misc.Unsafe.invokeCleaner.
-   * Since Java 9+ automatically unmaps buffers when GC'd via the Cleaner API,
-   * manual cleaning is no longer necessary. This is a no-op implementation.
-   *
-   * Note: jdk.internal.misc.Unsafe exists but is not exported from java.base,
-   * so it cannot be accessed via reflection without --add-exports JVM flag.
+   * Java 22+ no-op cleaner. The Java 22+ MRJAR classes map files through
+   * Arena-backed MemorySegments that are unmapped when closed, so this is only
+   * reached by ByteBuffer-based maps left to the GC (e.g. heap-backed loading).
    */
-  private static class Java19Cleaner implements Cleaner {
+  private static class Java22Cleaner implements Cleaner {
 
-    private Java19Cleaner() {
+    private Java22Cleaner() {
       // No initialization needed for no-op cleaner
     }
 
     @Override
     public void clean(MappedByteBuffer byteBuffer) {
-      // No-op: Java 9+ automatically unmaps buffers when GC'd
-      // The buffer will be cleaned up by the JVM's internal Cleaner mechanism
-      // This avoids the deprecated sun.misc.Unsafe.invokeCleaner warning
+      // No-op: avoids the sun.misc.Unsafe.invokeCleaner deprecation warning;
+      // the buffer is unmapped when it is garbage collected
     }
 
     @Override
     public boolean needsClean() {
-      // Java 19+ doesn't need manual cleanup - it happens automatically
+      // Java 22+ maps files through Arenas instead
       return false;
     }
   }

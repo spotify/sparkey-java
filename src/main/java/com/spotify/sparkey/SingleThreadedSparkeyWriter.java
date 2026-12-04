@@ -100,7 +100,7 @@ class SingleThreadedSparkeyWriter implements SparkeyWriter {
       if (maxMemory < 0) {
         maxMemory = Runtime.getRuntime().freeMemory() / 2;
       }
-      IndexHash.createNew(newFile, logFile, hashType, sparsity, fsync, hashSeed, Math.max(maxMemory, 10*1024*1024L), method);
+      SparkeyImplSelector.createIndex(newFile, logFile, hashType, sparsity, fsync, hashSeed, Math.max(maxMemory, 10*1024*1024L), method);
       Util.renameFile(newFile, indexFile);
     } finally {
       boolean deleted = newFile.delete();
