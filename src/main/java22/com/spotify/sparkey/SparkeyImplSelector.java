@@ -35,6 +35,18 @@ class SparkeyImplSelector {
     return SingleThreadedSparkeyReaderJ22.open(indexFile, logFile);
   }
 
+  /**
+   * Build a new index file from a log file.
+   * Overridden by the Java 22+ MRJAR variant to use Arena-backed mappings,
+   * which are unmapped deterministically on close.
+   */
+  static void createIndex(
+      File indexFile, File logFile, HashType hashType, double sparsity,
+      boolean fsync, int hashSeed, long maxMemory,
+      SparkeyWriter.ConstructionMethod method) throws IOException {
+    IndexHashJ22.createNew(indexFile, logFile, hashType, sparsity, fsync, hashSeed, maxMemory, method);
+  }
+
   static SparkeyReader open(SparkeyReaderBuilder builder) throws IOException {
     File indexFile = builder.indexFile();
     File logFile = builder.logFile();
