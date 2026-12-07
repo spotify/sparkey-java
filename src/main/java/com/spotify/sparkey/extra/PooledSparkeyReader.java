@@ -272,6 +272,8 @@ public class PooledSparkeyReader implements SparkeyReader {
    * <p>Created inside synchronized blocks to prevent data corruption when Entry objects
    * escape and are accessed by multiple threads. The underlying Entry objects are mutable
    * and reused by readers, so we must copy all data before leaving the synchronized block.
+   * The arrays from getKey() and getValue() need no further copy: the Entry contract says
+   * the reader never modifies them afterwards.
    */
   private static class ImmutableEntry implements Entry {
     private final byte[] key;

@@ -725,9 +725,8 @@ final class IndexHashJ22 {
 
     @Override
     public byte[] getKey() {
-      if (keyBuf.length == keyLen) {
-        return keyBuf;
-      }
+      // Always copy: the Entry contract says the reader never modifies a returned
+      // array, and the next lookup reuses keyBuf
       byte[] key = new byte[keyLen];
       System.arraycopy(keyBuf, 0, key, 0, keyLen);
       return key;

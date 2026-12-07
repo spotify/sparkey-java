@@ -194,9 +194,8 @@ public final class SparkeyLogIterator implements Iterable<SparkeyReader.Entry> {
 
     @Override
     public byte[] getKey() {
-      if (keyBuf.length == keyLen) {
-        return keyBuf;
-      }
+      // Always copy: the Entry contract says the reader never modifies a returned
+      // array, and the next iteration step reuses keyBuf
       byte[] key = new byte[keyLen];
       System.arraycopy(keyBuf, 0, key, 0, keyLen);
       return key;

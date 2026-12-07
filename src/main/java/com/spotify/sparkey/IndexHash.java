@@ -429,7 +429,9 @@ final class IndexHash {
         if (keyLen == keyLen2) {
           int valueLen2 = Util.readUnsignedVLQInt(logData);
           if (logData.readFullyCompare(keyLen, key)) {
-            // readFullyCompare already advanced position past the key
+            // readFullyCompare already advanced position past the key, without
+            // copying it, so fill keyBuf for Entry.getKey() from the equal input key
+            System.arraycopy(key, 0, keyBuf, 0, keyLen);
             entry.keyLen = keyLen2;
             entry.valueLen = valueLen2;
             stream.remaining = valueLen2;
@@ -725,9 +727,8 @@ final class IndexHash {
 
     @Override
     public byte[] getKey() {
-      if (keyBuf.length == keyLen) {
-        return keyBuf;
-      }
+      // Always copy: the Entry contract says the reader never modifies a returned
+      // array, and the next lookup reuses keyBuf
       byte[] key = new byte[keyLen];
       System.arraycopy(keyBuf, 0, key, 0, keyLen);
       return key;

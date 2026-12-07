@@ -37,6 +37,17 @@ public interface SparkeyReader extends Iterable<SparkeyReader.Entry>, Closeable 
   /**
    * This is mostly useful for retrieving large values that don't fit in a byte array.
    *
+   * <p>How long the entry stays valid depends on the reader:
+   * <ul>
+   *   <li>Thread-safe readers, such as those from {@link Sparkey#open(java.io.File)},
+   *   return entries that stay valid until the reader is closed.</li>
+   *   <li>Single-threaded readers, such as those from
+   *   {@link Sparkey#openSingleThreadedReader(java.io.File)}, reuse the entry: it is valid only
+   *   until the next lookup or iteration step on the same reader, or until the reader is
+   *   closed.</li>
+   * </ul>
+   * Arrays returned by the entry are not affected by this, see {@link Entry}.
+   *
    * @param key the key to search for
    * @return null if the key/value pair was not found, otherwise the entry.
    *
@@ -64,12 +75,24 @@ public interface SparkeyReader extends Iterable<SparkeyReader.Entry>, Closeable 
    * and will be invalidated by the next
    * iteration step. Don't leak this entry,
    * copy whatever data you want from it instead.
+   * Arrays returned by the entry remain valid, see {@link Entry}.
    *
    * @return an iterator
    */
   @Override
   Iterator<Entry> iterator();
 
+  /**
+   * A key/value entry from a lookup or an iteration.
+   *
+   * <p>The entry itself may be reused by the reader, see {@link #getAsEntry(byte[])} and
+   * {@link #iterator()}. The arrays returned by {@link #getKey()} and {@link #getValue()}
+   * are never modified by the reader afterwards, so they can be kept after the entry is
+   * invalidated. Repeated calls may return the same array: don't modify it.
+   *
+   * <p>{@link #getValueAsStream()} reads from the reader, and is only valid as long as the
+   * entry is.
+   */
   interface Entry {
     int getKeyLength();
     byte[] getKey();
