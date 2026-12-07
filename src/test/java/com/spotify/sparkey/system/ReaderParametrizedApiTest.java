@@ -155,6 +155,37 @@ public class ReaderParametrizedApiTest {
     }
   }
 
+  /** readAllBytes() relies on the stream reporting the end with -1. */
+  @Test
+  public void valueStreamReadAllBytes() throws IOException {
+    try (SparkeyReader reader = readerType.open(indexFile)) {
+      for (Map.Entry<String, byte[]> e : expected.entrySet()) {
+        SparkeyReader.Entry entry = reader.getAsEntry(e.getKey().getBytes(StandardCharsets.UTF_8));
+        try (InputStream stream = entry.getValueAsStream()) {
+          assertArrayEquals(e.getKey(), e.getValue(), stream.readAllBytes());
+          assertEquals(-1, stream.read());
+        }
+      }
+    }
+  }
+
+  /** Values left partly read must not leak into the next iterator entry. */
+  @Test
+  public void iteratorSkipsUnreadValues() throws IOException {
+    try (SparkeyReader reader = readerType.open(indexFile)) {
+      Map<String, Integer> firstBytes = new HashMap<>();
+      for (SparkeyReader.Entry entry : reader) {
+        int first = entry.getValueAsStream().read();
+        firstBytes.put(entry.getKeyAsString(), first);
+      }
+      assertEquals(expected.keySet(), firstBytes.keySet());
+      for (Map.Entry<String, byte[]> e : expected.entrySet()) {
+        int want = e.getValue().length == 0 ? -1 : e.getValue()[0] & 0xFF;
+        assertEquals(e.getKey(), want, (int) firstBytes.get(e.getKey()));
+      }
+    }
+  }
+
   @Test
   public void iterator() throws IOException {
     try (SparkeyReader reader = readerType.open(indexFile)) {
@@ -173,10 +204,8 @@ public class ReaderParametrizedApiTest {
         if (seen.size() % 2 == 0) {
           value = entry.getValue();
         } else {
-          value = new byte[(int) valueLength];
           try (InputStream stream = entry.getValueAsStream()) {
-            int read = valueLength == 0 ? 0 : stream.read(value, 0, value.length);
-            assertEquals(valueLength, read);
+            value = stream.readAllBytes();
           }
         }
         assertEquals(valueLength, value.length);

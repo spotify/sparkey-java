@@ -59,6 +59,10 @@ public interface SparkeyReader extends Iterable<SparkeyReader.Entry>, Closeable 
 
   /**
    * Create a duplicate of the reader. Useful for using the reader from another thread.
+   *
+   * <p>The duplicate shares the underlying files and memory mappings with the original:
+   * closing either the original or any duplicate closes all of them.
+   *
    * @return a duplicate of the reader.
    */
   SparkeyReader duplicate();

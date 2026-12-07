@@ -258,8 +258,9 @@ public class CorrectnessTest extends BaseSystemTest {
 
   @Test
   public void testValueStreamCloseDoesNotBreakReader() throws IOException {
-    // Regression test for SafeStream bug: closing a value stream should not close
-    // the underlying BlockRandomInput, which would break all subsequent lookups.
+    // Regression test for a value stream bug (then SafeStream, now ValueInputStream):
+    // closing a value stream should not close the underlying BlockRandomInput, which
+    // would break all subsequent lookups.
     //
     // IMPORTANT: Uses openSingleThreadedReader() instead of open() because:
     // - open() returns PooledSparkeyReader which creates duplicate readers

@@ -164,7 +164,7 @@ public final class SparkeyLogIterator implements Iterable<SparkeyReader.Entry> {
   }
 
   static class Entry implements SparkeyReader.Entry {
-    private final SafeStream stream;
+    private final ValueInputStream stream;
 
     private SparkeyReader.Type type;
     private final byte[] keyBuf;
@@ -175,7 +175,7 @@ public final class SparkeyLogIterator implements Iterable<SparkeyReader.Entry> {
 
     public Entry(InputStream stream, byte[] keyBuf) {
       this.keyBuf = keyBuf;
-      this.stream = new SafeStream(stream);
+      this.stream = ValueInputStream.of(stream);
     }
 
     @Override
@@ -226,14 +226,9 @@ public final class SparkeyLogIterator implements Iterable<SparkeyReader.Entry> {
       if (valueLen > Integer.MAX_VALUE) {
         throw new IllegalStateException("Value size is " + valueLen + " bytes, can't store in byte[]");
       }
-      return readChunk((int) valueLen);
+      return stream.readRemaining((int) valueLen);
     }
 
-    private byte[] readChunk(int size) throws IOException {
-      byte[] res = new byte[size];
-      stream.read(res);
-      return res;
-    }
 
     public long getPosition() {
       return position;
@@ -254,101 +249,6 @@ public final class SparkeyLogIterator implements Iterable<SparkeyReader.Entry> {
       return entryIndex;
     }
   }
-
-  static class SafeStream extends InputStream {
-    private final InputStream stream;
-    private long remaining;
-
-    private SafeStream(InputStream stream) {
-      this.stream = stream;
-    }
-
-    @Override
-    public int read() throws IOException {
-      if (remaining > 0) {
-        remaining--;
-        return stream.read();
-      }
-      throw new EOFException();
-    }
-
-    @Override
-    public int read(byte[] b) throws IOException {
-      return read(b, 0, b.length);
-    }
-
-    @Override
-    public int read(byte[] b, int off, int len) throws IOException {
-      if (len < 0) {
-        throw new IllegalArgumentException();
-      }
-      if (remaining >= len) {
-        remaining -= len;
-        return stream.read(b, off, len);
-      }
-      throw new EOFException();
-    }
-
-    @Override
-    public long skip(long n) throws IOException {
-      if (n < 0) {
-        throw new IllegalArgumentException();
-      }
-      if (remaining >= n) {
-        while (n > 0) {
-          long skipped = stream.skip(n);
-          if (skipped == 0) {
-            throw new EOFException();
-          }
-          remaining -= skipped;
-          n -= skipped;
-        }
-        return n;
-      }
-      throw new EOFException();
-    }
-
-    @Override
-    public int available() throws IOException {
-      int available = stream.available();
-      if (remaining >= Integer.MAX_VALUE) {
-        return available;
-      }
-      return Math.min(available, (int) remaining);
-    }
-
-    @Override
-    public void close() throws IOException {
-      // Don't close the underlying stream - it's owned by the iterator
-      super.close();
-    }
-
-    @Override
-    public void mark(int readlimit) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public void reset() throws IOException {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public boolean markSupported() {
-      return false;
-    }
-
-    private void setRemaining(long remaining) {
-      this.remaining = remaining;
-    }
-
-    private void skipRemaining() throws IOException {
-      skip(remaining);
-    }
-
-
-  }
-
   @Override
   public String toString() {
     return "SparkeyLogIterator{" +

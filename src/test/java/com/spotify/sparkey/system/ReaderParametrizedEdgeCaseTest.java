@@ -28,7 +28,8 @@ import static org.junit.Assert.fail;
 
 /**
  * Error paths and unsupported operations, for every reader type and compression.
- * Implementations differ in which exception they throw, so most checks only require
+ * Value streams must follow the {@link InputStream} contract exactly. For other errors,
+ * implementations differ in which exception they throw, so those checks only require
  * that the call fails rather than returning wrong data.
  */
 @RunWith(Parameterized.class)
@@ -95,55 +96,44 @@ public class ReaderParametrizedEdgeCaseTest {
   public void valueStreamBounds() throws IOException {
     try (SparkeyReader reader = readerType.open(indexFile)) {
       InputStream stream = reader.getAsEntry("long".getBytes(StandardCharsets.UTF_8)).getValueAsStream();
-      // negative arguments: throwing or skipping/reading nothing are both valid InputStream behaviour
-      try {
-        assertTrue(stream.skip(-1) <= 0);
-      } catch (IllegalArgumentException expected) {
-        // fine
-      }
-      try {
-        assertTrue(stream.read(new byte[1], 0, -1) <= 0);
-      } catch (IllegalArgumentException | IndexOutOfBoundsException expected) {
-        // fine
-      }
+      assertEquals(0, stream.skip(-1));
+      assertEquals(0, stream.read(new byte[1], 0, 0));
+      assertThrows(IndexOutOfBoundsException.class, () -> stream.read(new byte[1], 0, -1));
+      assertThrows(IndexOutOfBoundsException.class, () -> stream.read(new byte[1], 1, 1));
       // skip across several compression blocks, then read the rest
       assertEquals(3 * BLOCK_SIZE, stream.skip(3 * BLOCK_SIZE));
       byte[] rest = new byte[longValue.length - 3 * BLOCK_SIZE];
-      assertEquals(rest.length, stream.read(rest));
+      assertEquals(rest.length, stream.readNBytes(rest, 0, rest.length));
       assertEquals(longValue[longValue.length - 1], rest[rest.length - 1]);
-      // at the end: either the InputStream convention (-1 / 0) or an EOFException
-      assertEndOfStream(stream);
-      // mark/reset are optional on InputStream; exercise them without assuming support
-      if (stream.markSupported()) {
-        stream.mark(1);
-        stream.reset();
-      } else {
-        try {
-          stream.mark(1);
-          stream.reset();
-        } catch (UnsupportedOperationException | IOException expected) {
-          // fine
-        }
-      }
+      assertEquals(0, stream.available());
+      assertEquals(-1, stream.read());
+      assertEquals(-1, stream.read(new byte[4], 0, 4));
+      assertEquals(0, stream.skip(4));
+      assertTrue(stream.markSupported() || assertResetFails(stream));
       stream.close();
     }
   }
 
-  private static void assertEndOfStream(InputStream stream) {
-    try {
-      assertEquals(-1, stream.read());
-    } catch (IOException expected) {
-      // EOFException is also accepted
-    }
-    try {
-      assertEquals(-1, stream.read(new byte[4], 0, 4));
-    } catch (IOException expected) {
-      // fine
-    }
-    try {
-      assertEquals(0, stream.skip(4));
-    } catch (IOException expected) {
-      // fine
+  private static boolean assertResetFails(InputStream stream) {
+    stream.mark(1);
+    assertThrows(IOException.class, stream::reset);
+    return true;
+  }
+
+  /** Reads past the end of a value must stop at the value, even with larger buffers. */
+  @Test
+  public void valueStreamStopsAtValueEnd() throws IOException {
+    try (SparkeyReader reader = readerType.open(indexFile)) {
+      InputStream stream = reader.getAsEntry("long".getBytes(StandardCharsets.UTF_8)).getValueAsStream();
+      byte[] buf = new byte[longValue.length + 100];
+      int total = 0;
+      int n;
+      while ((n = stream.read(buf, total, buf.length - total)) > 0) {
+        total += n;
+      }
+      assertEquals(-1, n);
+      assertEquals(longValue.length, total);
+      assertEquals(longValue[longValue.length - 1], buf[total - 1]);
     }
   }
 

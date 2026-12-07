@@ -32,7 +32,7 @@ final class IndexHashJ22 {
   private final long hashCapacity;
   private final BlockRandomInput logData;
   private final byte[] keyBuf;
-  private final SafeStream stream;
+  private final ValueInputStream stream;
 
   private final IndexHashEntry entry;
   private final int indexStart;
@@ -62,7 +62,7 @@ final class IndexHashJ22 {
     entryBlockBits = header.getEntryBlockBits();
     entryBlockBitmask = ((1 << entryBlockBits) - 1);
 
-    stream = new SafeStream(logData);
+    stream = ValueInputStream.of(logData);
   }
 
   private static CompressionTypeBackendJ22 getCompressionTypeBackendJ22(LogHeader logHeader) {
@@ -432,7 +432,7 @@ final class IndexHashJ22 {
           if (Util.equals(keyLen, key, keyBuf)) {
             entry.keyLen = keyLen2;
             entry.valueLen = valueLen2;
-            stream.remaining = valueLen2;
+            stream.setRemaining(valueLen2);
             return entry;
           }
         }
@@ -757,16 +757,9 @@ final class IndexHashJ22 {
       if (valueLen > Integer.MAX_VALUE) {
         throw new IllegalStateException("Value size is " + valueLen + " bytes, can't store in byte[]");
       }
-      byte[] value = new byte[(int) valueLen];
-      stream.read(value);
-      return value;
+      return stream.readRemaining((int) valueLen);
     }
 
-    private byte[] readChunk(int size) throws IOException {
-      byte[] res = new byte[size];
-      stream.read(res);
-      return res;
-    }
 
 
     @Override
@@ -774,83 +767,4 @@ final class IndexHashJ22 {
       return SparkeyReader.Type.PUT;
     }
   }
-
-  static class SafeStream extends InputStream {
-    private final BlockRandomInput stream;
-    private long remaining;
-
-    private SafeStream(BlockRandomInput stream) {
-      this.stream = stream;
-    }
-
-    @Override
-    public int read() throws IOException {
-      if (remaining > 0) {
-        remaining--;
-        return stream.readUnsignedByte();
-      }
-      throw new EOFException();
-    }
-
-    @Override
-    public int read(byte[] b) throws IOException {
-      return read(b, 0, b.length);
-    }
-
-    @Override
-    public int read(byte[] b, int off, int len) throws IOException {
-      if (len < 0) {
-        throw new IllegalArgumentException();
-      }
-      if (remaining >= len) {
-        remaining -= len;
-        stream.readFully(b, off, len);
-        return len;
-      }
-      throw new EOFException();
-    }
-
-    @Override
-    public long skip(long n) throws IOException {
-      if (n < 0) {
-        throw new IllegalArgumentException();
-      }
-      if (remaining >= n) {
-        stream.skipBytes(n);
-        remaining -= n;
-        return n;
-      }
-      throw new EOFException();
-    }
-
-    @Override
-    public int available() throws IOException {
-      if (remaining >= Integer.MAX_VALUE) {
-        return Integer.MAX_VALUE;
-      }
-      return (int) remaining;
-    }
-
-    @Override
-    public void close() throws IOException {
-      // Don't close the underlying stream - it's owned by the reader
-      super.close();
-    }
-
-    @Override
-    public void mark(int readlimit) {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public void reset() throws IOException {
-      throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public boolean markSupported() {
-      return false;
-    }
-  }
-
 }
