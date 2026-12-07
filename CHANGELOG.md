@@ -1,5 +1,31 @@
 #### Next Release
 
+#### 3.7.1
+* **Windows file locks on Java 19+ (#82)**: Readers and writers unmap their files on close
+  again, so the files can be renamed, moved or deleted right after closing on Windows.
+  Java 22+ uses Arena-managed memory segments; Java 19-21 uses the cleaner again.
+* **Entry.getKey() fixes**:
+  - Since 3.4.0, `getAsEntry(key).getKey()` and `getKeyAsString()` returned zero bytes of the
+    right length instead of the key on Java 8-21 readers and heap-backed readers, including
+    pooled readers built on them. For example, `getAsEntry("apple".getBytes()).getKeyAsString()`
+    returned `"\0\0\0\0\0"`. Only keys of entries from `getAsEntry()` were wrong: values,
+    `getAsByteArray()`, `getAsString()` and the iterator were correct, as were all mmap readers
+    on Java 22+.
+  - A key exactly as long as the reader's internal key buffer (the longest key in the file,
+    when at least 1024 bytes) could change after the next lookup of any kind on the same reader,
+    or the next iteration step. For example, with two 1500-byte keys `a` and `b` in a pooled
+    reader, `getAsEntry(a).getKey()` returned `b` after a later `getAsEntry(b)`. The same
+    applied to keys kept from the iterator.
+* **Value streams follow the InputStream contract**: `Entry.getValueAsStream()` now returns
+  -1 at the end of the value instead of throwing `EOFException`, so `readAllBytes()`,
+  `readNBytes()` and similar calls work. Code that caught `EOFException` to detect the end
+  of a value must check for -1 instead.
+* **Documented the Entry contract**: entries from thread-safe readers stay valid until the
+  reader is closed; entries from single-threaded readers only until the next lookup or
+  iteration step. Arrays returned by `getKey()` and `getValue()` are never modified by the
+  reader. Also documented that closing a `duplicate()` closes the original.
+* **Dependencies**: snappy-java 1.1.10.9.
+
 #### 3.7.0
 * **Heap-backed reader**: Read sparkey files into JVM heap `byte[]` arrays instead of
   memory-mapped files. Useful when the JVM has a large unused heap but limited page cache.
