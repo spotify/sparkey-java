@@ -27,8 +27,9 @@ The benchmark tests all available reader implementations across multiple dimensi
 The benchmark automatically discovers and tests all available reader implementations:
 
 **Java 8+ (always available):**
-- **SINGLE_THREADED_MMAP_JDK8** - Generic single-threaded reader using MappedByteBuffer
-- **POOLED_MMAP_JDK8** - Thread-safe pooled reader using MappedByteBuffer
+- **SINGLE_THREADED_MMAP_JDK8** - Generic single-threaded reader using MappedByteBuffer (forced even on Java 22+)
+- **POOLED_MMAP_JDK8** - Thread-safe pooled reader using MappedByteBuffer (forced even on Java 22+)
+- **SINGLE_THREADED_MMAP_DEFAULT** / **POOLED_MMAP_DEFAULT** - What the public API opens on the running JVM
 
 **Java 22+ (when running on Java 22+):**
 - **UNCOMPRESSED_MEMORYSEGMENT_J22** - Uncompressed-only reader using MemorySegment API (zero-copy)

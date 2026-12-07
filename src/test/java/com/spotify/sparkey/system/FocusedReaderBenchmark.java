@@ -197,7 +197,7 @@ public class FocusedReaderBenchmark {
   @OutputTimeUnit(TimeUnit.NANOSECONDS)
   @Threads(8)
   public static class CompressedMultithreaded8 {
-    @Param({"POOLED_MMAP_FORCE_JDK8", "POOLED_HEAP"})
+    @Param({"POOLED_MMAP_JDK8", "POOLED_HEAP"})
     public String readerType;
 
     @Param({"SNAPPY", "ZSTD"})
@@ -236,7 +236,7 @@ public class FocusedReaderBenchmark {
   @OutputTimeUnit(TimeUnit.NANOSECONDS)
   @Threads(16)
   public static class CompressedMultithreaded16 {
-    @Param({"POOLED_MMAP_FORCE_JDK8", "POOLED_HEAP"})
+    @Param({"POOLED_MMAP_JDK8", "POOLED_HEAP"})
     public String readerType;
 
     @Param({"SNAPPY", "ZSTD"})

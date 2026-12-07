@@ -26,6 +26,15 @@ public class SparkeyTestHelper {
   }
 
   /**
+   * Open a single-threaded mmap reader using the Java 8 implementation
+   * (IndexHash with MappedByteBuffer), on any JVM. The public API picks the
+   * Java 22 readers on Java 22+, so this is the only way to test this path there.
+   */
+  public static SparkeyReader openSingleThreadedJdk8(File file) throws IOException {
+    return SingleThreadedSparkeyReader.open(Sparkey.getIndexFile(file), Sparkey.getLogFile(file), false);
+  }
+
+  /**
    * Open a heap-backed reader for testing.
    */
   public static SparkeyReader openHeapBacked(File file) throws IOException {

@@ -34,10 +34,42 @@ import java.util.List;
  */
 public enum ReaderType {
   /**
-   * Single-threaded reader using MappedByteBuffer (JDK 8+).
+   * Single-threaded reader using MappedByteBuffer (JDK 8+), forced even on Java 22+.
    * Not thread-safe. Supports all compression types.
    */
   SINGLE_THREADED_MMAP_JDK8("SingleThreaded_MMap_JDK8", false, false) {
+    @Override
+    public SparkeyReader open(File file) throws IOException {
+      return SparkeyTestHelper.openSingleThreadedJdk8(file);
+    }
+
+    @Override
+    public boolean supportsMultithreading() {
+      return false;
+    }
+  },
+
+  /**
+   * Pooled reader using MappedByteBuffer (JDK 8+), forced even on Java 22+.
+   * Thread-safe with fixed pool. Supports all compression types.
+   */
+  POOLED_MMAP_JDK8("Pooled_MMap_JDK8", false, false) {
+    @Override
+    public SparkeyReader open(File file) throws IOException {
+      return PooledSparkeyReader.fromReader(SparkeyTestHelper.openSingleThreadedJdk8(file));
+    }
+
+    @Override
+    public boolean supportsMultithreading() {
+      return true;
+    }
+  },
+
+  /**
+   * Single-threaded reader from the public API: the Java 22 readers on Java 22+,
+   * the MappedByteBuffer reader before that. Not thread-safe.
+   */
+  SINGLE_THREADED_MMAP_DEFAULT("SingleThreaded_MMap_Default", false, false) {
     @Override
     public SparkeyReader open(File file) throws IOException {
       return Sparkey.openSingleThreadedReader(file);
@@ -50,33 +82,13 @@ public enum ReaderType {
   },
 
   /**
-   * Pooled reader using MappedByteBuffer (JDK 8+).
-   * Thread-safe with fixed pool. Supports all compression types.
-   * Note: On Java 22+, this will use the MRJAR Java 22 implementation.
+   * Pooled reader from the public API: on Java 22+ this is the Java 22 reader
+   * for uncompressed files, or a pool of Java 22 readers otherwise.
    */
-  POOLED_MMAP_JDK8("Pooled_MMap_JDK8", false, false) {
+  POOLED_MMAP_DEFAULT("Pooled_MMap_Default", false, false) {
     @Override
     public SparkeyReader open(File file) throws IOException {
       return PooledSparkeyReader.open(file);
-    }
-
-    @Override
-    public boolean supportsMultithreading() {
-      return true;
-    }
-  },
-
-  /**
-   * Pooled reader forcing Java 8 implementation (via fromReader).
-   * Thread-safe with fixed pool. Supports all compression types.
-   * Forces Java 8 single-threaded reader even on Java 22+.
-   */
-  POOLED_MMAP_FORCE_JDK8("Pooled_MMap_Force_JDK8", false, false) {
-    @Override
-    public SparkeyReader open(File file) throws IOException {
-      // Force Java 8 by opening single-threaded reader first, then pooling it
-      SparkeyReader baseReader = Sparkey.openSingleThreadedReader(file);
-      return PooledSparkeyReader.fromReader(baseReader);
     }
 
     @Override
