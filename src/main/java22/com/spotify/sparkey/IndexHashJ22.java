@@ -172,7 +172,7 @@ final class IndexHashJ22 {
   private static void writeIndexWithSorting(final File indexFile, final File logFile, final boolean fsync, final LogHeader logHeader,
                                             final IndexHeader header, final long hashLength, final long maxMemory) throws IOException {
     //ReadWriteData indexData2 = new FileReadWriteData(hashLength, indexFile2, header2, fsync);
-    ReadWriteData indexData = new ReadWriteMemMap(hashLength, indexFile, header, fsync);
+    ReadWriteData indexData = new ReadWriteMemMapJ22(hashLength, indexFile, header, fsync);
     try {
       fillFromLogSorted(indexData, logFile, header, logHeader.size(), header.getDataEnd(),
           logHeader, maxMemory);
