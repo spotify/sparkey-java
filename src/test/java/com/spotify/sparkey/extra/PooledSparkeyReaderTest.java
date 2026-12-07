@@ -375,4 +375,66 @@ public class PooledSparkeyReaderTest {
     };
   }
 
+  /**
+   * With every pool slot busy, a lookup must fall through to the overflow pool
+   * instead of waiting. A base reader whose lookup blocks holds the only slot.
+   */
+  @Test
+  public void testOverflowWhenPoolIsBusy() throws Exception {
+    CountDownLatch inLookup = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    try (SparkeyReader real = Sparkey.openSingleThreadedReader(indexFile);
+         PooledSparkeyReader pooled = PooledSparkeyReader.fromReader(new BlockingReader(real, inLookup, release), 1)) {
+      ExecutorService executor = Executors.newSingleThreadExecutor();
+      try {
+        Future<String> blocked = executor.submit(() -> pooled.getAsString("block"));
+        assertTrue(inLookup.await(10, TimeUnit.SECONDS));
+        // the only slot is held by the blocked lookup, so this goes to the overflow pool
+        assertEquals("value_1", pooled.getAsString("key_1"));
+        assertEquals("value_2", pooled.getAsString("key_2"));
+        release.countDown();
+        assertNull(blocked.get(10, TimeUnit.SECONDS));
+      } finally {
+        release.countDown();
+        executor.shutdownNow();
+      }
+    }
+  }
+
+  /** Delegates to a reader; a lookup of "block" waits until released. Duplicates share the latches. */
+  private static final class BlockingReader extends AbstractDelegatingSparkeyReader {
+    private final SparkeyReader delegate;
+    private final CountDownLatch inLookup;
+    private final CountDownLatch release;
+
+    BlockingReader(SparkeyReader delegate, CountDownLatch inLookup, CountDownLatch release) {
+      this.delegate = delegate;
+      this.inLookup = inLookup;
+      this.release = release;
+    }
+
+    @Override
+    protected SparkeyReader getDelegateReader() {
+      return delegate;
+    }
+
+    @Override
+    public String getAsString(String key) throws IOException {
+      if ("block".equals(key)) {
+        inLookup.countDown();
+        try {
+          release.await();
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+      }
+      return delegate.getAsString(key);
+    }
+
+    @Override
+    public SparkeyReader duplicate() {
+      return new BlockingReader(delegate.duplicate(), inLookup, release);
+    }
+  }
+
 }

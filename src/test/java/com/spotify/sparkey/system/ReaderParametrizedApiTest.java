@@ -164,7 +164,23 @@ public class ReaderParametrizedApiTest {
         assertTrue("hasNext must be idempotent", it.hasNext());
         SparkeyReader.Entry entry = it.next();
         assertEquals(SparkeyReader.Type.PUT, entry.getType());
-        seen.put(entry.getKeyAsString(), entry.getValue());
+        String key = entry.getKeyAsString();
+        assertArrayEquals(key.getBytes(StandardCharsets.UTF_8), entry.getKey());
+        assertEquals(key.length(), entry.getKeyLength());
+        long valueLength = entry.getValueLength();
+        // alternate between the byte[] and the stream accessor to exercise both
+        byte[] value;
+        if (seen.size() % 2 == 0) {
+          value = entry.getValue();
+        } else {
+          value = new byte[(int) valueLength];
+          try (InputStream stream = entry.getValueAsStream()) {
+            int read = valueLength == 0 ? 0 : stream.read(value, 0, value.length);
+            assertEquals(valueLength, read);
+          }
+        }
+        assertEquals(valueLength, value.length);
+        seen.put(key, value);
       }
       assertEquals(expected.keySet(), seen.keySet());
       for (Map.Entry<String, byte[]> e : expected.entrySet()) {
