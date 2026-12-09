@@ -39,7 +39,7 @@ Use this for Java 6 or 7:
     </dependency>
 
 To help get started, take a look at the
-[API documentation](http://spotify.github.io/sparkey-java/apidocs/2.0.0-SNAPSHOT/)
+[API documentation](https://javadoc.io/doc/com.spotify.sparkey/sparkey)
 or an example usage: [SparkeyExample](src/test/java/com/spotify/sparkey/system/SparkeyExample.java)
 
 ### License
