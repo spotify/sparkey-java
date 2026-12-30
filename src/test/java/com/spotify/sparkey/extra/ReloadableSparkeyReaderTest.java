@@ -82,4 +82,18 @@ public class ReloadableSparkeyReaderTest extends OpenMapsAsserter {
     ReloadableSparkeyReader.fromLogFile(new File("some-nonexisting-file"), executorService);
   }
 
+  @Test
+  public void testLoadCorruptLogFileCompletesExceptionally() throws Exception {
+    File corruptLog = File.createTempFile("corrupt", ".spl");
+    corruptLog.deleteOnExit();
+    try {
+      ReloadableSparkeyReader.fromLogFile(corruptLog, executorService)
+          .toCompletableFuture()
+          .get(2, java.util.concurrent.TimeUnit.SECONDS);
+      org.junit.Assert.fail("Expected ExecutionException for corrupt log file");
+    } catch (java.util.concurrent.ExecutionException expected) {
+      org.junit.Assert.assertNotNull(expected.getCause());
+    }
+  }
+
 }

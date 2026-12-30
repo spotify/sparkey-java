@@ -67,8 +67,12 @@ public class ReloadableSparkeyReader extends AbstractDelegatingSparkeyReader {
     checkArgument(isValidLogFile(logFile));
     CompletableFuture<ReloadableSparkeyReader> result = new CompletableFuture<>();
     this.executorService.submit(() -> {
-      switchReader(logFile);
-      result.complete(this);
+      try {
+        switchReader(logFile);
+        result.complete(this);
+      } catch (Throwable t) {
+        result.completeExceptionally(t);
+      }
     });
     return result;
   }
